@@ -4,9 +4,11 @@ GitLab과 유사한 사내 Git 소스 관리 시스템. 저장소 호스팅(clon
 
 ## 현재 단계: 설계 (Design)
 
-- **설계 문서가 사용자 승인을 받기 전에는 애플리케이션 코드를 작성하지 않는다.** 구현 착수는 사용자의 명시적 지시가 있을 때만 한다.
-- 설계 단계에서 하는 일: `docs/` 문서 작성·수정, 결정 사항 ADR 기록, 미결 사항 정리.
-- 범위나 동작이 확정되지 않은 사항은 임의로 정하지 말고 사용자에게 묻는다. 제안은 "제안"으로 표시한다.
+- **설계 문서가 사용자 승인을 받기 전에는 애플리케이션 코드(`backend/`, `frontend/`)를 작성하지 않는다.** 구현 착수는 사용자의 명시적 지시가 있을 때만 한다.
+- 단계는 `.claude/phase`(`design` | `implementation`)에 기록되고, 설계 단계에서는 훅이 코드 수정을 막는다. 이 파일은 사용자가 구현 착수를 지시했을 때만 바꾼다.
+- 설계 단계에서 하는 일: `docs/`·`specs/` 문서 작성, ADR 기록, 미결 사항 정리.
+- 확정되지 않은 사항은 임의로 정하지 말고 사용자에게 묻는다. Claude의 제안은 "제안"으로 표시한다.
+- 진행 상황은 `/progress`로 확인한다.
 
 ## 확정된 결정
 
@@ -18,47 +20,80 @@ GitLab과 유사한 사내 Git 소스 관리 시스템. 저장소 호스팅(clon
 | MVP 기능 | 로그인, 사용자/권한, 저장소 + clone/push, 결재 |
 | 결재 대상 | 보호 브랜치 반영, 저장소 접근권한 신청, 저장소 생성 |
 | 결재선 | 단일 결재자 |
+| 개발 방식 | 기능별 스펙 주도 개발 (spec → plan → tasks → 구현, 단계별 사용자 승인) |
+| 브랜치 | `main` 하나만 사용 (1인 프로젝트) |
+| 이름 | SSCM = Scomp Source Control Management. 회사명 사용 금지, 패키지 `com.scomp.sscm` |
 
-세부 근거와 변경 이력은 `docs/adr/`에 있다. 새 결정이 생기면 이 표와 ADR을 함께 갱신한다.
+근거와 이력은 `docs/adr/`. 새 결정이 생기면 이 표와 ADR을 함께 갱신한다.
 
-## 문서 구조
+## 지켜야 할 원칙
+
+`docs/constitution.md`가 모든 작업의 기준이다 (현재 초안). 요약: 결재 우회 경로 금지, 보안 기본값(기본 거부·서버 측 권한 검사), 스펙 우선, 테스트 우선, 요구사항 추적성, 단순함, 문서와 코드의 일치.
+
+## 프로젝트 구조
 
 ```
+CLAUDE.md                 이 파일 (항상 로드, 짧게 유지)
 docs/
-├── README.md                 문서 목차와 상태
-├── 01-requirements.md        요구사항 (기능/비기능, MVP 범위)
-├── 02-architecture.md        시스템 구성, 기술 선택
-├── 03-domain-model.md        엔티티, 권한 모델
-├── 04-approval-workflow.md   결재 유형별 흐름, 상태 전이
-├── 05-api.md                 REST API / Git HTTP 엔드포인트
-├── 06-ui.md                  화면 목록, 화면 흐름
-├── open-questions.md         미결 사항
-└── adr/                      Architecture Decision Records
+├── constitution.md       프로젝트 원칙
+├── roadmap.md            전체 진행 상황
+├── 01~06-*.md            시스템 전체 설계 (요구사항, 아키텍처, 도메인, 결재 흐름, API, 화면)
+├── 07-conventions.md     코딩 규칙 목차, 빌드·테스트 명령
+├── open-questions.md     미결 사항
+└── adr/                  결정 기록
+specs/
+├── README.md             스펙 흐름, 승인 게이트, 기능 목록
+├── _templates/           spec.md, plan.md, tasks.md 템플릿
+└── NNN-feature/          기능별 spec.md → plan.md → tasks.md
+.claude/
+├── rules/                경로별 규칙 (해당 파일을 다룰 때 자동 로드)
+├── agents/               spec-reviewer, code-reviewer, security-reviewer, test-writer
+├── skills/               워크플로 스킬 (아래 표)
+├── hooks/                훅 스크립트 (Node): 설계 단계 코드 차단, 위험 명령 확인, 세션 시작 상태 주입
+├── phase                 현재 단계 (design | implementation)
+└── settings.json         권한, 훅 연결 (팀 공용)
+.github/                  이슈·PR 템플릿, Claude 리뷰·@claude 워크플로 (docs/github-actions.md)
+backend/, frontend/       구현 단계에서 생성
 ```
 
-## 작업 방식
+## 워크플로
 
-1. 설계: 관련 `docs/` 문서를 먼저 갱신하고 사용자 검토를 받는다.
-2. 결정: 중요한 기술·정책 결정은 `/new-adr` 스킬로 ADR을 남긴다.
-3. 구현 (설계 승인 후): 문서에 정의된 범위만 구현하고, 테스트를 함께 작성한다.
-4. 동기화: 구현 중 설계가 바뀌면 코드와 같은 변경에서 문서를 고친다.
+| 단계 | 스킬 | 비고 |
+|---|---|---|
+| 기능 스펙 | `/spec-new <기능>` | 요구사항(EARS), spec-reviewer 검토 |
+| 구현 계획 | `/spec-plan <NNN>` | spec 승인 후. 원칙 점검 포함 |
+| 작업 분해 | `/spec-tasks <NNN>` | plan 승인 후. 테스트 우선 순서 |
+| 승인 | `/approve <문서>` | **사용자만 실행**. Claude는 status를 approved로 바꾸지 않는다 |
+| 구현 | `/implement <NNN>` | tasks 승인 + 구현 단계일 때. 작업 하나씩 |
+| 검토 | `/review-changes` | 서브에이전트 병렬 검토 |
+| 결정 기록 | `/new-adr` | |
+| 현황 | `/progress` | |
+
+## 완료 기준 (Definition of Done)
+
+작업을 "완료"라고 보고하기 전에 모두 확인한다. 하나라도 못 지켰으면 완료라고 하지 말고 무엇이 남았는지 보고한다.
+
+1. tasks.md 작업의 완료 조건을 모두 충족했다.
+2. 빌드와 전체 테스트가 통과한다 (명령은 `docs/07-conventions.md`). 실패를 건너뛰거나 테스트를 지워서 통과시키지 않는다.
+3. 새 동작에는 테스트가 있다. 권한·결재 규칙은 허용과 거부 케이스를 모두 테스트한다.
+4. 작업 경계 밖의 파일을 고치지 않았다. 필요했다면 사유를 보고한다.
+5. 설계가 바뀌었으면 관련 `docs/`·`specs/` 문서와 ADR을 같은 변경에서 고쳤다.
+6. tasks.md 체크박스와 구현 메모, 상태 표를 갱신했다.
+7. 민감정보가 코드·문서·로그에 들어가지 않았다.
 
 ## 규칙
 
-- 사용자와의 대화와 문서는 한국어로 작성한다. 코드 식별자·커밋 메시지는 영어.
-- 제품명은 SSCM(Scomp Source Control Management)이다. 문서·코드·패키지명(예: `com.scomp.sscm`)에 특정 회사명을 쓰지 않는다.
-- git 커밋·push는 사용자가 요청할 때만 한다.
-- 비밀번호, 토큰, 사내 서버 주소 등 민감정보를 문서나 코드에 하드코딩하지 않는다.
+- 대화와 문서는 한국어, 코드 식별자·커밋 메시지는 영어.
+- git 커밋·push는 사용자가 요청할 때만 한다. 상세는 `.claude/rules/git-workflow.md`.
+- 비밀번호, 토큰, 사내 서버 주소 등 민감정보를 하드코딩하지 않는다.
 
 ## 개발 환경 (확인됨)
 
 - Windows 10, PowerShell / Git Bash
-- JDK 21, Maven 3.9, Node 22, npm 10, Git 2.47
-- Docker 없음, Gradle 없음
+- JDK 21, Maven 3.9, Node 22, npm 10, Git 2.47, Python 3.10
+- Docker, Gradle, GitHub CLI(`gh`) 없음
+- 원격 저장소: https://github.com/xoelxowl92/SSCM (public)
 
-## 디렉터리 (예정, 구현 단계에서 생성)
+## 빌드·테스트 명령
 
-```
-backend/    Spring Boot 애플리케이션
-frontend/   React 애플리케이션
-```
+구현 착수 시 확정해 여기에 적는다 (로드맵 P-01).

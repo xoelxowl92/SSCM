@@ -1,0 +1,35 @@
+name: 버그
+description: 의도와 다르게 동작하는 것을 알린다
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 무슨 일이 있었나요
+      description: 실제 동작과 기대한 동작
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 재현 방법
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: spec
+    attributes:
+      label: 관련 스펙·요구사항
+      placeholder: specs/005-approval R-003
+  - type: dropdown
+    id: security
+    attributes:
+      label: 보안 문제인가요
+      description: 결재 우회, 권한 우회, 민감정보 노출이면 공개 이슈 대신 관리자에게 직접 알려주세요.
+      options:
+        - 아니요
+        - 예 (내용은 비공개로 따로 전달)
+    validations:
+      required: true

@@ -1,0 +1,33 @@
+name: 기능 제안
+description: 새 기능이나 스펙 변경을 제안한다
+labels: ["feature"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 해결하려는 문제
+      description: 누가 어떤 상황에서 무엇을 못 하고 있나요
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 제안
+      description: 원하는 동작. 구현 방법보다 사용자 관점의 동작으로 써주세요.
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 범위
+      options:
+        - MVP 범위 안 (기존 스펙 변경)
+        - MVP 범위 밖 (후속 단계)
+        - 잘 모르겠음
+    validations:
+      required: true
+  - type: input
+    id: spec
+    attributes:
+      label: 관련 스펙
+      placeholder: specs/003-repository

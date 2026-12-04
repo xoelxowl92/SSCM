@@ -1,0 +1,112 @@
+# Claude 자동 리뷰
+# main 단일 브랜치로 운영해 PR이 없으므로, main에 push된 커밋을 리뷰하고 결과를 커밋 코멘트로 남긴다.
+# - push: 코드(backend/, frontend/)가 바뀐 push만 리뷰한다. 설계 단계(문서만 변경)에는 실행되지 않아 비용이 들지 않는다.
+# - 수동 실행(Actions 탭 → Run workflow): 원하는 커밋 범위를 문서 포함해서 리뷰한다.
+# 인증: 저장소 Secret CLAUDE_CODE_OAUTH_TOKEN(구독) 또는 ANTHROPIC_API_KEY(API 과금) 중 하나. 둘 다 없으면 건너뛴다.
+# 설정 방법: docs/github-actions.md
+name: Claude Review
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+  workflow_dispatch:
+    inputs:
+      range:
+        description: "리뷰할 커밋 범위 (예: HEAD~3..HEAD)"
+        required: true
+        default: "HEAD~1..HEAD"
+
+permissions:
+  contents: write # 커밋 코멘트 작성
+
+concurrency:
+  group: claude-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: Check credentials
+        id: auth
+        run: |
+          if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || [ -n "$ANTHROPIC_API_KEY" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::CLAUDE_CODE_OAUTH_TOKEN / ANTHROPIC_API_KEY Secret이 없어 리뷰를 건너뜁니다. docs/github-actions.md 참고."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v6
+        if: steps.auth.outputs.ok == 'true'
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        if: steps.auth.outputs.ok == 'true'
+        with:
+          node-version: 22
+
+      - name: Determine range
+        if: steps.auth.outputs.ok == 'true'
+        id: range
+        env:
+          INPUT_RANGE: ${{ github.event.inputs.range }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            RANGE="$INPUT_RANGE"
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            RANGE="$AFTER~1..$AFTER"
+          else
+            RANGE="$BEFORE..$AFTER"
+          fi
+          # 범위 문자열 검증: 커밋 표현식에 쓰이는 문자만 허용
+          if ! printf '%s' "$RANGE" | grep -Eq '^[A-Za-z0-9_./~^-]+\.\.[A-Za-z0-9_./~^-]+$'; then
+            echo "::error::잘못된 범위: $RANGE"; exit 1
+          fi
+          git rev-parse --verify --quiet "${RANGE%%..*}^{commit}" > /dev/null || { echo "::error::시작 커밋 없음: $RANGE"; exit 1; }
+          echo "range=$RANGE" >> "$GITHUB_OUTPUT"
+          echo "target=$(git rev-parse "${RANGE##*..}")" >> "$GITHUB_OUTPUT"
+
+      - name: Install Claude Code
+        if: steps.auth.outputs.ok == 'true'
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Review
+        if: steps.auth.outputs.ok == 'true'
+        env:
+          RANGE: ${{ steps.range.outputs.range }}
+        run: |
+          claude -p "SSCM 저장소의 커밋 범위 $RANGE 를 리뷰해줘.
+          1. git log --oneline $RANGE 와 git diff $RANGE 로 변경을 확인한다.
+          2. .claude/agents/code-reviewer.md 와 .claude/agents/security-reviewer.md 의 확인 항목을 기준으로 검토한다. 문서(docs/, specs/) 변경이 있으면 .claude/agents/spec-reviewer.md 기준도 적용한다.
+          3. docs/constitution.md 원칙, 특히 결재 우회 경로가 생기지 않았는지 중점적으로 본다.
+          4. 파일을 수정하지 말고, 결과만 한국어 마크다운으로 출력한다. 형식: 요약 한 줄, 그 다음 심각도 순 지적 사항([차단]/[치명]/[높음]/[중요]/[사소], 파일:줄, 문제, 근거, 수정 제안). 문제가 없으면 '지적 사항 없음'과 확인한 범위." \
+            --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)" \
+            --max-turns 30 \
+            --output-format text > review.md
+          test -s review.md || { echo "::error::리뷰 결과가 비어 있습니다"; exit 1; }
+
+      - name: Post commit comment
+        if: steps.auth.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ steps.range.outputs.target }}
+          RANGE: ${{ steps.range.outputs.range }}
+        run: |
+          {
+            echo "## 🤖 Claude 리뷰 (\`$RANGE\`)"
+            echo
+            head -c 60000 review.md
+          } > comment.md
+          gh api "repos/$GITHUB_REPOSITORY/commits/$TARGET/comments" -F body=@comment.md > /dev/null
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
