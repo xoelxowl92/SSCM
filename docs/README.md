@@ -18,7 +18,7 @@
 |---|---|---|
 | [01-requirements.md](01-requirements.md) | 요구사항, MVP 범위 | 초안 |
 | [02-architecture.md](02-architecture.md) | 시스템 구성, 기술 선택 | 미작성 |
-| [03-domain-model.md](03-domain-model.md) | 엔티티, 권한 모델 | 초안 (권한 모델만) |
+| [03-domain-model.md](03-domain-model.md) | 권한 모델, 데이터 모델(ERD) | 초안 |
 | [04-approval-workflow.md](04-approval-workflow.md) | 결재 흐름, 상태 전이 | 초안 |
 | [05-api.md](05-api.md) | API 공통 규약, 엔드포인트 목록 | 미작성 |
 | [06-ui.md](06-ui.md) | 화면 목록, 화면 흐름 | 미작성 |
