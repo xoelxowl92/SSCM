@@ -31,9 +31,15 @@
 |---|---|---|---|---|---|
 | 목록에서 이름·설명 보기, 접근권한 신청 (역할 없는 일반 사용자도 가능, 보관된 저장소 제외) | ○ | ○ | ○ | ○ | ○ |
 | clone·fetch, 웹 조회 | ○ | ○ | ○ | ○ | ○ (역할 없이) |
-| push (보호 브랜치 제외) | — | ○ | — | ○ | ○ (역할 없이) |
+| push (보호 브랜치 제외, `dev`·다른 브랜치 force push 포함) | — | ○ | — | ○ | ○ (역할 없이) |
+| 태그 push | — | — | — | — | — (MVP에서 거부) |
 | 보호 브랜치에 직접 push | — | — | — | — | ○ (관리자 직접 처리로 자동 기록) |
-| 보호 브랜치 반영 상신 | — | ○ | — | ○ | ○ (제안) |
+| 보호 브랜치 반영 상신 (`dev`→`prd`, 웹에서도) | — | ○ | — | ○ | ○ (제안) |
+| 개발서버 변경 파일 보기·웹 커밋 (`dev`만) | — | ○ | — | ○ | ○ (제안) |
+| 개발서버 반영 수동 재시도 | — | ○ (제안) | — | ○ (제안) | ○ (제안) |
+| "개발서버 적용" (`dev`에서 지운 파일을 개발서버에서 지움, ADR-0011 결정 12) | — | ○ (제안) | — | ○ (제안) | ○ (제안) |
+| 개발서버 등록, 허용 디렉터리 지정 | — | — | — | — | ○ |
+| 저장소에 개발서버·디렉터리 연결 (허용 디렉터리 안, 다른 저장소와 겹치지 않게) | — | — | — | ○ | ○ |
 | 보호 브랜치 반영 승인 | — | — | ○ | ○ | ○ |
 | 접근권한 신청 승인 (책임자 역할 신청은 책임자·시스템 관리자만) | — | — | ○ | ○ | ○ |
 | 저장소 생성 승인 | — | — | — | — | ○ |
@@ -42,6 +48,7 @@
 | 보호 브랜치 추가 | — | — | — | ○ | ○ (제안) |
 | 보호 브랜치 해제 | — | — | — | — | ○ (사유·기록) |
 
+- 웹 커밋은 push와 같은 권한이다. 결재자는 push를 못 하므로 웹 커밋도 못 한다 (ADR-0006에서 도출).
 - 멤버 추가·승격은 결재를 거친 접근권한 신청으로만 한다. 책임자도 직접 추가할 수 없다 (constitution 제1조).
 
 ## 2. 데이터 모델 (DB)
@@ -111,13 +118,14 @@ erDiagram
 | id | bigint | PK |
 | name | varchar(100) | 유일 (대소문자 무시) |
 | description | text | |
-| default_branch | varchar(255) | 기본 `main`. 생성 때 자동 보호 |
 | created_by_request_id | bigint | FK → approval_requests. 생성 근거(결재 또는 관리자 직접 처리) |
 | active | boolean | 사용 여부. `false`면 보관된 저장소 (확정: 삭제 대신 사용 여부로 처리) |
 | archived_by | bigint | FK → users. 보관한 시스템 관리자 (제안) |
 | archive_reason | text | 보관 사유, 보관할 때 필수 (제안) |
 | archived_at | timestamptz | (제안) |
 | created_at | timestamptz | |
+
+브랜치 이름은 모든 저장소에서 `prd`(운영)·`dev`(작업)로 고정이라 저장소 테이블에 브랜치 칸을 두지 않는다 (ADR-0010).
 
 저장소는 지우지 않는다. 시스템 관리자가 보관(`active = false`)하면 (확정, ADR-0007):
 - 저장소 목록·검색에서 빠지고, clone·push·상신을 거부한다 (제안)
@@ -144,6 +152,50 @@ erDiagram
 | protected_at | timestamptz | |
 
 보호를 해제하면 이 행을 지우고 protection_releases에 기록한다. 다시 보호하면 새 행을 만든다.
+
+#### 개발서버 (ADR-0011)
+
+**dev_servers** — 개발서버 접속 정보
+| 컬럼 | 타입 | 제약·설명 |
+|---|---|---|
+| id | bigint | PK |
+| name | varchar(100) | 표시 이름, 유일 |
+| host | varchar(255) | |
+| port | integer | 기본 22 |
+| username | varchar(100) | SFTP 계정 |
+| private_key_encrypted | text | SSCM이 만든 SSH 개인키. 암호화해 저장, 암호화 키는 환경변수 |
+| public_key | text | 개발서버 `authorized_keys`에 등록할 공개키 |
+| host_key_fingerprint | varchar(200) | 처음 접속 때 등록, 이후 다르면 거부 |
+| active | boolean | |
+| created_by | bigint | FK → users. 등록한 시스템 관리자 |
+| created_at, updated_at | timestamptz | |
+
+**dev_server_roots** — 개발서버마다 저장소에 쓸 수 있는 허용 디렉터리 (ADR-0011 결정 7)
+| 컬럼 | 타입 | 제약·설명 |
+|---|---|---|
+| id | bigint | PK |
+| dev_server_id | bigint | FK → dev_servers |
+| path | varchar(500) | 정규화한 절대경로. (dev_server_id, path) 유일 |
+| created_by | bigint | FK → users. 시스템 관리자 |
+| created_at | timestamptz | |
+
+repositories에 추가: `dev_server_id`(FK → dev_servers), `dev_server_path`(그 개발서버의 디렉터리), `last_synced_commit`(개발서버에 마지막으로 내려준 `dev` 커밋, `char(40)`), `dev_sync_status`, `dev_sync_error`(마지막 실패 원인), `dev_sync_attempted_at`, `last_cleanup_commit`(마지막으로 "개발서버 적용"을 누른 때 또는 처음 연결한 때의 `dev` 커밋, 삭제 대상 계산용, 제안). 반영 상태 칸은 바꿀 수 있는 현재 상태다 (제안).
+
+`dev_sync_status` 값 (제안)
+| 값 | 뜻 | push | 웹 커밋 |
+|---|---|---|---|
+| `NOT_CONNECTED` | 개발서버를 연결하지 않음 (생성 직후 등) | 받고 개발서버 반영은 건너뜀 | 불가 |
+| `SYNCED` | 개발서버가 `dev` 최신과 같음 | 받고 개발서버에 반영 | 가능 |
+| `PENDING` | 반영 대기 (실패 후 자동 재시도 중) | 받음 | 불가 |
+
+ADR-0011 결정 9의 "반영 대기"가 `PENDING`이다. 자동 재시도 간격·한도는 plan.md에서 정한다. 보관된 저장소, 비활성 개발서버에는 반영하지 않는다.
+
+추가 기록 테이블 (제안)
+- **branch_updates**: 브랜치가 바뀐 모든 경우(Git push, 웹 커밋, 결재 머지, 관리자 직접 처리)의 저장소·브랜치·이전/이후 커밋·force push 여부·한 사람(ID)·경로. PC push 커밋의 작성자가 로그인 ID와 달라도 "누가 넣었는지"를 남긴다 (ADR-0010 결과). 추가만 한다.
+- **dev_server_cleanups**: "개발서버 적용"으로 지운 파일 기록 (누가, 언제, 저장소, 기준 커밋, 지운 경로 목록). 추가만 한다.
+- **dev_server_link_changes**: 저장소의 개발서버·디렉터리 연결 변경 기록 (누가, 언제, 이전/이후). 추가만 한다. 기록하는 것은 확정(ADR-0011 결정 7), 테이블 모양은 제안.
+
+연결 검사 (확정, ADR-0011 결정 7): 저장소에 연결하는 `dev_server_path`는 그 개발서버의 허용 디렉터리 안이어야 하고, 같은 개발서버에 연결된 다른 저장소의 경로와 같거나 서로 포함하면 안 된다. 보관된 저장소의 경로도 겹침 검사에 넣는다 (제안).
 
 #### 결재
 
@@ -219,7 +271,7 @@ erDiagram
 | id | bigint | PK |
 | release_id | bigint | FK → protection_releases. 그 브랜치의 가장 최근 해제 |
 | pusher_id | bigint | FK → users |
-| before_commit, after_commit | char(40) | 브랜치 삭제면 after_commit null |
+| before_commit, after_commit | char(40) | |
 | forced | boolean | |
 | pushed_at | timestamptz | |
 

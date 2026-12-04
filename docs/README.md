@@ -17,7 +17,7 @@
 | 문서 | 내용 | 상태 |
 |---|---|---|
 | [01-requirements.md](01-requirements.md) | 요구사항, MVP 범위 | 초안 |
-| [02-architecture.md](02-architecture.md) | 시스템 구성, 기술 선택 | 미작성 |
+| [02-architecture.md](02-architecture.md) | 시스템 구성, 파일 흐름(개발서버 ⇄ SSCM → 운영서버) | 초안 |
 | [03-domain-model.md](03-domain-model.md) | 권한 모델, 데이터 모델(ERD) | 초안 |
 | [04-approval-workflow.md](04-approval-workflow.md) | 결재 흐름, 상태 전이 | 초안 |
 | [05-api.md](05-api.md) | API 공통 규약, 엔드포인트 목록 | 미작성 |
