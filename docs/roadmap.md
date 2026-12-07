@@ -33,6 +33,13 @@
 | P-03 | GitHub Actions CI (빌드·테스트) | 대기 |
 | P-04 | 프로젝트 단계를 "구현"으로 전환 (`.claude/phase` → implementation, CLAUDE.md 현재 단계) | 대기 |
 
+## 운영 시작 조건
+
+| 작업 | 상태 |
+|---|---|
+| 정식 인증서를 받아 HTTPS로 전환, HTTP 허용 설정 끄기 (ADR-0013) | 대기 |
+| SSCM 서버 → 개발서버 SSH(SFTP) 방화벽 개방 (ADR-0013) | 대기 |
+
 ## 3단계: 기능 구현
 
 `specs/README.md`의 기능 목록 순서대로 `/implement` 진행.
