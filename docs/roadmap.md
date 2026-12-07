@@ -21,8 +21,8 @@
 | 프로젝트 원칙(`docs/constitution.md`) 승인 | 대기 |
 | 코딩·Git 규칙(`.claude/rules/`) 확정 | 대기 |
 | 미결 사항(`docs/open-questions.md`) 해소 | 진행 중 |
-| 시스템 설계 문서 02~06 작성 | 대기 |
-| 기능 스펙 001~005: spec → plan → tasks 승인 (`specs/README.md`) | 대기 |
+| 시스템 설계 문서 02~06 작성 | 진행 중 (02~04 초안, 05·06 미작성) |
+| 기능 스펙 001~006: spec → plan → tasks 승인 (`specs/README.md`) | 대기 |
 
 ## 2단계: 구현 착수 준비 (구현 시작 시점)
 

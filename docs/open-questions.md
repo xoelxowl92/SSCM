@@ -18,8 +18,8 @@
 
 ## 워크스페이스
 - [ ] `docs/constitution.md` 승인
-- [ ] `.claude/rules/`의 제안 규칙 확정 (Backend·Frontend·Git)
-- [ ] 기능 목록(specs/README.md) 001~005 분할 확정
+- [ ] `.claude/rules/`의 제안 규칙 확정 (Backend·Frontend·Git). 코딩 권장 사항은 따로 자세히 정한다. 사용자가 낸 안: 함수마다 주석 2개 이상 권장
+- [ ] 기능 목록(specs/README.md) 001~006 분할 확정
 
 ## 비기능
 - [ ] 운영 환경 (사내 서버, OS, 폐쇄망 여부)
