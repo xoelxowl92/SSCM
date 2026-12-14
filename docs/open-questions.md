@@ -17,7 +17,7 @@
 - [ ] `04-approval-workflow.md`의 "제안" 표시 항목 확인 (반영 실패 상태, 결재 번호 형식, 상신 조건, 예외 상황 처리 등)
 
 ## 워크스페이스
-- [ ] `docs/constitution.md` 승인
+- [x] `docs/constitution.md` 승인 (2026-12-15)
 - [ ] `.claude/rules/`의 제안 규칙 확정 (Backend·Frontend·Git). 코딩 권장 사항은 따로 자세히 정한다. 사용자가 낸 안: 함수마다 주석 2개 이상 권장
 - [ ] 기능 목록(specs/README.md) 001~006 분할 확정
 

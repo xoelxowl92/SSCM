@@ -4,7 +4,7 @@
 
 | 문서 | 내용 | 상태 |
 |---|---|---|
-| [constitution.md](constitution.md) | 프로젝트 원칙 | 초안 (승인 대기) |
+| [constitution.md](constitution.md) | 프로젝트 원칙 | 승인 (2026-12-15) |
 | [roadmap.md](roadmap.md) | 전체 진행 상황 | 진행 중 |
 | [open-questions.md](open-questions.md) | 미결 사항 | 진행 중 |
 | [adr/](adr/) | 결정 기록 | 진행 중 |

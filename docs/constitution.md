@@ -1,7 +1,7 @@
 ---
 document: constitution
-status: draft
-approved_at:
+status: approved
+approved_at: 2026-12-15
 ---
 
 # SSCM 프로젝트 원칙 (Constitution)

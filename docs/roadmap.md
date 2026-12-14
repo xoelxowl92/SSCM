@@ -18,7 +18,7 @@
 
 | 작업 | 상태 |
 |---|---|
-| 프로젝트 원칙(`docs/constitution.md`) 승인 | 대기 |
+| 프로젝트 원칙(`docs/constitution.md`) 승인 | 완료 (2026-12-15) |
 | 코딩·Git 규칙(`.claude/rules/`) 확정 | 대기 |
 | 미결 사항(`docs/open-questions.md`) 해소 | 진행 중 |
 | 시스템 설계 문서 02~06 작성 | 진행 중 (02~04 초안, 05·06 미작성) |
